@@ -4,7 +4,7 @@ import { validateEnvironment } from './config/env.validation.js';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { getDatabaseConfig } from './config/database.config.js';
+import { getDatabaseConfig } from './database/database.config.js';
 import { HealthModule } from './health/health.module.js';
 import { EventsModule } from './events/events.module.js';
 import { TicketTiersModule } from './ticket-tiers/ticket-tiers.module.js';
