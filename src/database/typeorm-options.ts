@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { join } from 'path';
 import { DataSourceOptions } from 'typeorm';
 
@@ -12,7 +13,7 @@ export const buildDataSourceOptions = (): DataSourceOptions => ({
   password: process.env.DB_PASSWORD,
 
   entities: [join(__dirname, '/../**/*.entity{.ts,.js}')],
-  migrations: [join(__dirname, '/../migrations/*{.ts,.js}')],
+  migrations: [join(__dirname, '/migrations/*{.ts,.js}')],
   migrationsTableName: 'migrations',
   synchronize: false,
 

@@ -6,6 +6,15 @@ COPY . .
 RUN npm run build
 
 
+FROM node:26-alpine AS development
+ENV NODE_ENV=development
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+CMD ["npm", "run", "start:dev"]
+
+
 FROM node:26-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app
