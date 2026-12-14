@@ -1,26 +1,33 @@
-import { Injectable } from '@nestjs/common';
-import { CreateEventDto } from './dto/create-event.dto.js';
-import { UpdateEventDto } from './dto/update-event.dto.js';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Event } from './entities/event.entity';
 
 @Injectable()
 export class EventsService {
-  create(createEventDto: CreateEventDto) {
-    return 'This action adds a new event';
+  constructor(
+    @InjectRepository(Event) private readonly events: Repository<Event>,
+  ) {}
+
+  async findActive() {
+    return this.events.find({
+      where: { status: 'ACTIVE' },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        startsAt: true,
+        status: true,
+      },
+      order: { startsAt: 'ASC' },
+    });
   }
 
-  findAll() {
-    return `This action returns all events`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} event`;
-  }
-
-  update(id: number, updateEventDto: UpdateEventDto) {
-    return `This action updates a #${id} event`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} event`;
+  async findOne(id: string) {
+    const event = await this.events.findOne({
+      where: { id, status: 'ACTIVE' },
+    });
+    if (!event) throw new NotFoundException('Event not found');
+    return event;
   }
 }

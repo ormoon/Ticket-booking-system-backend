@@ -1,26 +1,38 @@
 import { Injectable } from '@nestjs/common';
-import { CreateTicketTierDto } from './dto/create-ticket-tier.dto.js';
-import { UpdateTicketTierDto } from './dto/update-ticket-tier.dto.js';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { TicketTier } from './entities/ticket-tier.entity';
+import { EventsService } from '../events/events.service';
 
 @Injectable()
 export class TicketTiersService {
-  create(createTicketTierDto: CreateTicketTierDto) {
-    return 'This action adds a new ticketTier';
-  }
+  constructor(
+    @InjectRepository(TicketTier)
+    private readonly tiers: Repository<TicketTier>,
+    private readonly events: EventsService,
+  ) {}
 
-  findAll() {
-    return `This action returns all ticketTiers`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} ticketTier`;
-  }
-
-  update(id: number, updateTicketTierDto: UpdateTicketTierDto) {
-    return `This action updates a #${id} ticketTier`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} ticketTier`;
+  async getForEvent(eventId: string) {
+    await this.events.findOne(eventId);
+    const tiers = await this.tiers.find({
+      where: { eventId },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        currency: true,
+        totalQuantity: true,
+        availableQuantity: true,
+      },
+      order: { price: 'ASC', name: 'ASC' },
+    });
+    return tiers.map((t) => ({
+      id: t.id,
+      name: t.name,
+      price: t.price,
+      currency: t.currency,
+      totalQuantity: t.totalQuantity,
+      availableQuantity: t.availableQuantity,
+    }));
   }
 }

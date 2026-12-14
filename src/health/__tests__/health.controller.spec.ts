@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { HealthController } from './health.controller.js';
-import { HealthService } from './health.service.js';
+import { DataSource } from 'typeorm';
+import { HealthController } from '../health.controller';
 
 describe('HealthController', () => {
   let controller: HealthController;
@@ -8,7 +8,7 @@ describe('HealthController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [HealthController],
-      providers: [HealthService],
+      providers: [{ provide: DataSource, useValue: { query: vi.fn() } }],
     }).compile();
 
     controller = module.get<HealthController>(HealthController);
