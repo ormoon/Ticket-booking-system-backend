@@ -253,7 +253,8 @@ export class BookingsService {
     bookingId: string,
     result: BookingResponse,
   ): Promise<void> {
-    const updated = await manager.query(
+    const updated = await this.queryReturningRows<{ key: string }>(
+      manager,
       `
       UPDATE idempotency_records
       SET
@@ -365,7 +366,8 @@ export class BookingsService {
     snapshots: BookingSnapshot[],
   ): Promise<void> {
     for (const line of snapshots) {
-      const updated = await manager.query(
+      const updated = await this.queryReturningRows<{ id: string }>(
+        manager,
         `
         UPDATE ticket_tiers
         SET available_quantity = available_quantity - $1
@@ -396,7 +398,8 @@ export class BookingsService {
       .getMany();
 
     for (const item of items) {
-      const updated = await manager.query(
+      const updated = await this.queryReturningRows<{ id: string }>(
+        manager,
         `
         UPDATE ticket_tiers
         SET available_quantity = available_quantity + $1
@@ -484,7 +487,14 @@ export class BookingsService {
       }
 
       const leaseToken = randomUUID();
-      const attempts = await manager.query(
+      const attempts = await this.queryReturningRows<{
+        amount: string;
+        currency: string;
+        provider_idempotency_key: string;
+        lease_token: string;
+        retry_count: number;
+      }>(
+        manager,
         `
         UPDATE payment_attempts
         SET
@@ -525,6 +535,20 @@ export class BookingsService {
         retryCount: attempt.retry_count,
       };
     });
+  }
+
+  private async queryReturningRows<T extends object>(
+    manager: EntityManager,
+    query: string,
+    parameters: Array<string | number | boolean | null>,
+  ): Promise<T[]> {
+    const queryRunner = manager.queryRunner;
+    if (!queryRunner) {
+      throw new Error('A transaction query runner is required');
+    }
+
+    const result = await queryRunner.query(query, parameters, true);
+    return result.records;
   }
 
   private async markPaymentUnknown(
@@ -667,7 +691,6 @@ export class BookingsService {
     await this.dataSource.transaction('READ COMMITTED', async (manager) => {
       await this.configureTransaction(manager);
 
-      // 1. Lock booking first.
       const booking = await manager
         .getRepository(Booking)
         .createQueryBuilder('booking')
@@ -683,7 +706,6 @@ export class BookingsService {
         return;
       }
 
-      // 2. Lock payment attempt second.
       const attempt = await manager
         .getRepository(PaymentAttempt)
         .createQueryBuilder('attempt')
@@ -699,16 +721,13 @@ export class BookingsService {
         );
       }
 
-      // 3. Never expire an attempt that might have reached
-      // the payment provider.
+      // we should not expire an attempt that might have reached the payment provider.
       if (attempt.status !== 'PENDING') {
         return;
       }
 
-      // 4. Release inventory within the same transaction.
       await this.releaseInventory(manager, bookingId);
 
-      // 5. Expire booking.
       await manager.update(
         Booking,
         { id: bookingId },
@@ -717,7 +736,6 @@ export class BookingsService {
         },
       );
 
-      // 6. Cancel the specific payment attempt.
       await manager.update(
         PaymentAttempt,
         { id: attempt.id },
@@ -729,7 +747,6 @@ export class BookingsService {
         },
       );
 
-      // 7. Complete idempotency within the same transaction.
       await this.completeIdempotency(manager, bookingId, {
         statusCode: 410,
         body: {
